@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>餐厅采购系统</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a7d43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="餐厅采购">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #0a7d43;
+    --primary-light: #e8f5ee;
+    --danger: #d93025;
+    --warn: #f29900;
+    --bg: #f6f8f7;
+    --card: #ffffff;
+    --border: #e3e8e5;
+    --text: #1f2a24;
+    --text-sub: #6b7a72;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  header {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 20px; color: var(--primary); }
+  header .sub { color: var(--text-sub); font-size: 12px; margin-left: 12px; }
+  .top-actions { display: flex; gap: 8px; }
+  .tabs { display: flex; gap: 4px; padding: 12px 24px 0; max-width: 1200px; margin: 0 auto; }
+  .tab-btn {
+    padding: 10px 22px; border: 1px solid var(--border); border-bottom: none;
+    background: #eef2f0; cursor: pointer; border-radius: 8px 8px 0 0; font-size: 14px; color: var(--text-sub);
+  }
+  .tab-btn.active { background: var(--card); color: var(--primary); font-weight: 600; }
+  main { max-width: 1200px; margin: 0 auto; }
+  .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 20px; }
+  .panel.active { display: block; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .search-box {
+    flex: 1; min-width: 220px; padding: 9px 14px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; outline: none;
+  }
+  .search-box:focus { border-color: var(--primary); }
+  select, input[type="text"], input[type="number"], input[type="date"], textarea {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none;
+    font-family: inherit; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .btn {
+    padding: 9px 18px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px;
+    background: var(--primary); color: #fff; white-space: nowrap;
+  }
+  .btn:hover { opacity: .88; }
+  .btn.ghost { background: var(--primary-light); color: var(--primary); }
+  .btn.gray { background: #eef1ef; color: var(--text); }
+  .btn.red { background: #fdecea; color: var(--danger); }
+  .btn.sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; }
+  .badge.cat-fish { background: #e3f2fd; color: #1565c0; }
+  .badge.cat-meat { background: #fdecea; color: #c62828; }
+  .badge.cat-eggmilk { background: #fff8e1; color: #b28704; }
+  .badge.cat-veg { background: #e8f5ee; color: #0a7d43; }
+  .badge.cat-other { background: #f1f0f5; color: #5e5a72; }
+  .badge.st-pending { background: #fff3e0; color: #e65100; }
+  .badge.st-buying { background: #e3f2fd; color: #1565c0; }
+  .badge.st-done { background: #e8f5ee; color: #0a7d43; }
+  .badge.st-cancel { background: #f1f0f5; color: #888; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: #f2f6f4; font-size: 13px; color: var(--text-sub); white-space: nowrap; }
+  tbody tr:hover { background: #fafcfb; }
+  .card-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+  .card-row .field { display: flex; flex-direction: column; gap: 4px; }
+  .card-row .field label { font-size: 12px; color: var(--text-sub); }
+  .divider { border-top: 1px dashed var(--border); margin: 18px 0; }
+  .stat-cards { display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .stat-cards .stat {
+    flex: 1; min-width: 130px; background: #f7faf8; border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+  }
+  .stat .num { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .stat .lbl { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .muted { color: var(--text-sub); }
+  .empty { text-align: center; color: var(--text-sub); padding: 40px 0; }
+  dialog {
+    border: none; border-radius: 12px; padding: 22px; width: 480px; max-width: 94vw;
+    box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h3 { margin-bottom: 14px; color: var(--primary); }
+  dialog .form-grid { display: flex; flex-direction: column; gap: 12px; }
+  dialog .form-grid label { font-size: 12px; color: var(--text-sub); display: block; margin-bottom: 4px; }
+  dialog input, dialog select, dialog textarea { width: 100%; }
+  dialog .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .toast {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    background: #1f2a24; color: #fff; padding: 10px 22px; border-radius: 8px;
+    font-size: 14px; opacity: 0; transition: opacity .3s; z-index: 99; pointer-events: none;
+  }
+  .toast.show { opacity: .95; }
+  .order-lines td { padding: 6px 8px; }
+  .note-cell { max-width: 200px; white-space: pre-wrap; }
+  @media (max-width: 760px) {
+    header { padding: 10px 14px; }
+    header h1 { font-size: 17px; }
+    header .sub { display: none; }
+    /* 底部导航栏 */
+    .tabs {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      padding: 0; margin: 0; background: var(--card);
+      border-top: 1px solid var(--border); max-width: none;
+    }
+    .tab-btn {
+      flex: 1; border: none; border-radius: 0; background: var(--card);
+      padding: 13px 0 15px; text-align: center; font-size: 13px;
+    }
+    .tab-btn.active { color: var(--primary); box-shadow: inset 0 3px 0 var(--primary); }
+    body { padding-bottom: 62px; }
+    main { padding: 0 10px 20px; }
+    .panel { padding: 12px; border-radius: 8px; }
+    .panel.active { display: block; }
+    /* 表格转卡片布局 */
+    table, tbody { display: block; width: 100%; }
+    thead { display: none; }
+    tbody tr {
+      display: block; background: #fff; border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 10px; padding: 4px 12px 10px;
+    }
+    td {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; border-bottom: 1px dashed #eef1ef; padding: 8px 0; text-align: right;
+    }
+    td:last-child { border-bottom: none; }
+    td::before {
+      content: attr(data-label); color: var(--text-sub); font-size: 12px;
+      flex-shrink: 0; text-align: left;
+    }
+    td.row-title {
+      font-size: 15px; font-weight: 700; text-align: left;
+      padding-top: 10px; border-bottom: 1px solid var(--border);
+    }
+    td.row-title::before { display: none; }
+    td input[type="number"], td input[type="text"] { flex: 1; width: auto; max-width: 65%; }
+    .note-cell { max-width: none; }
+    .card-row .field { flex: 1 1 100%; }
+    .card-row .field input, .card-row .field select { width: 100%; }
+    .toolbar .search-box { min-width: 0; flex: 1 1 100%; }
+    .toolbar select, .toolbar .btn { flex: 1 1 auto; }
+    .btn { padding: 10px 16px; }
+    .btn.sm { padding: 8px 12px; font-size: 13px; }
+    .stat-cards .stat { min-width: calc(50% - 6px); }
+    /* 底部保存按钮悬浮，方便单手操作 */
+    #panel-new .save-bar {
+      position: fixed; bottom: 62px; left: 0; right: 0; z-index: 19;
+      background: var(--card); border-top: 1px solid var(--border);
+      padding: 10px 14px; margin: 0 -12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:baseline;">
+    <h1 id="pageTitle">🛒 餐厅采购系统</h1>
+    <span class="sub" id="pageSub">鱼肉蛋奶菜 · 一站管理</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost sm" onclick="backupJSON()">备份数据</button>
+    <button class="btn gray sm" onclick="document.getElementById('importFile').click()">恢复数据</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(this)">
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="orders" onclick="switchTab('orders')">📋 订单管理</button>
+  <button class="tab-btn" data-tab="new" onclick="switchTab('new')">➕ 新建采购订单</button>
+  <button class="tab-btn" data-tab="products" onclick="switchTab('products')">🥬 商品库</button>
+  <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ 设置</button>
+</div>
+
+<main>
+  <!-- 订单管理 -->
+  <div class="panel active" id="panel-orders">
+    <div class="stat-cards" id="statCards"></div>
+    <div class="toolbar">
+      <input class="search-box" id="orderSearch" placeholder="🔍 搜索订单号 / 需求人 / 商品 / 备注…" oninput="renderOrders()">
+      <select id="statusFilter" onchange="renderOrders()">
+        <option value="">全部状态</option>
+        <option value="待采购">待采购</option>
+        <option value="采购中">采购中</option>
+        <option value="已完成">已完成</option>
+        <option value="已取消">已取消</option>
+      </select>
+      <button class="btn" onclick="exportExcel()">📥 导出全部订单 Excel</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table id="ordersTable">
+        <thead>
+          <tr>
+            <th>订单号</th><th>日期</th><th>需求人</th><th>商品明细</th><th>订单备注</th><th>状态</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 新建订单 -->
+  <div class="panel" id="panel-new">
+    <div class="card-row">
+      <div class="field"><label>需求人 / 部门</label><input type="text" id="orderUser" placeholder="如：张三 / 食堂一组"></div>
+      <div class="field"><label>需求日期</label><input type="date" id="orderDate"></div>
+      <div class="field" style="flex:1;min-width:220px;"><label>订单备注（整体说明）</label><input type="text" id="orderNote" placeholder="如：周五聚餐采购，尽量上午送到"></div>
+    </div>
+    <div class="toolbar">
+      <input class="search-box" id="pickSearch" placeholder="🔍 搜索商品库（鱼肉蛋奶菜），添加到订单…" oninput="renderPickList()">
+      <select id="pickCat" onchange="renderPickList()"></select>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>商品</th><th>分类</th><th>参考单位</th><th style="width:120px">数量</th><th style="width:110px">单位</th><th style="width:220px">采购备注</th><th>操作</th></tr></thead>
+        <tbody id="pickBody"></tbody>
+      </table>
+    </div>
+    <div class="divider"></div>
+    <h3 style="margin-bottom:10px;color:var(--primary);">🧾 本单已选商品</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>商品</th><th>数量</th><th>单位</th><th>采购备注</th><th>操作</th></tr></thead>
+        <tbody id="cartBody"></tbody>
+      </table>
+    </div>
+    <div class="save-bar" style="margin-top:16px;display:flex;gap:10px;">
+      <button class="btn" onclick="saveOrder()">💾 保存订单</button>
+      <button class="btn gray" onclick="clearCart()">清空已选</button>
+    </div>
+  </div>
+
+  <!-- 商品库 -->
+  <div class="panel" id="panel-products">
+    <div class="toolbar">
+      <input class="search-box" id="prodSearch" placeholder="🔍 搜索商品名称…" oninput="renderProducts()">
+      <select id="prodCat" onchange="renderProducts()"></select>
+      <button class="btn" onclick="openProductDlg()">➕ 新增商品</button>
+      <button class="btn ghost" onclick="downloadProdTemplate()">📄 下载导入模板</button>
+      <button class="btn gray" onclick="document.getElementById('prodImportFile').click()">📥 导入商品 Excel</button>
+      <button class="btn ghost" onclick="openImportLog()">📜 导入记录</button>
+      <button class="btn ghost" onclick="openDupDlg()">🧹 清除重复商品</button>
+      <button class="btn gray" onclick="exportProductsExcel()">📤 导出商品 Excel</button>
+      <input type="file" id="prodImportFile" accept=".xlsx,.xls" style="display:none" onchange="importProdExcel(this)">
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>商品名称</th><th>分类</th><th>参考单位</th><th>说明</th><th>操作</th></tr></thead>
+        <tbody id="prodBody"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:12px;">提示：Excel 导入的商品会<b>自动记忆保存</b>，关掉页面再打开依然在（数据保存在当前设备浏览器中，换设备可用「导出/导入备份」迁移）。重名商品导入时自动更新不重复添加。</p>
+  </div>
+
+  <!-- 设置 -->
+  <div class="panel" id="panel-settings">
+    <!-- 管理员锁屏 -->
+    <div id="settingsLock" style="display:none;text-align:center;padding:36px 10px;">
+      <h3 style="color:var(--primary);">🔒 管理员验证</h3>
+      <p class="muted" id="lockTip" style="margin:8px 0 16px;font-size:13px;">设置仅管理员可操作，请输入管理员密码</p>
+      <p class="muted" id="lockSetupNote" style="display:none;margin:8px 0 16px;font-size:13px;color:var(--warn);">首次使用：请设置管理员密码（至少 4 位）</p>
+      <div style="max-width:280px;margin:0 auto;display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="lockPwd" placeholder="管理员密码" style="text-align:center;" onkeydown="if(event.key==='Enter')tryUnlock()">
+        <input type="password" id="lockPwd2" placeholder="再输入一次确认" style="text-align:center;display:none;" onkeydown="if(event.key==='Enter')tryUnlock()">
+        <button class="btn" onclick="tryUnlock()">解锁进入设置</button>
+      </div>
+    </div>
+    <!-- 设置正文（解锁后可见） -->
+    <div id="settingsBody">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="badge st-done">管理员模式已解锁</span>
+        <button class="btn gray sm" onclick="adminLogout()">退出管理员</button>
+      </div>
+      <h3 style="color:var(--primary);margin-bottom:12px;">系统名称与外观</h3>
+      <div class="card-row">
+        <div class="field" style="flex:1;min-width:220px;"><label>系统名称</label><input type="text" id="setTitle" placeholder="如：餐厅采购系统"></div>
+        <div class="field" style="flex:1;min-width:220px;"><label>顶部副标题</label><input type="text" id="setSubtitle" placeholder="如：鱼肉蛋奶菜 · 一站管理"></div>
+      </div>
+      <h3 style="color:var(--primary);margin:18px 0 12px;">商品分类管理</h3>
+      <p class="muted" style="margin-bottom:10px;font-size:13px;">可新增、改名、删除分类；改名后该分类下的商品会自动跟着改。删除前需保证分类下没有商品。</p>
+      <div id="catList"></div>
+      <button class="btn ghost sm" onclick="addCat()">➕ 新增分类</button>
+      <div class="divider"></div>
+      <h3 style="color:var(--primary);margin-bottom:12px;">修改管理员密码</h3>
+      <div class="card-row">
+        <div class="field"><label>旧密码</label><input type="password" id="oldPwd" style="width:160px;"></div>
+        <div class="field"><label>新密码（至少4位）</label><input type="password" id="newPwd" style="width:160px;"></div>
+        <div class="field"><label>确认新密码</label><input type="password" id="newPwd2" style="width:160px;"></div>
+        <button class="btn ghost" onclick="changeAdminPwd()">修改密码</button>
+      </div>
+      <div class="divider"></div>
+      <button class="btn" onclick="saveSettings()">💾 保存设置</button>
+      <p class="muted" style="margin-top:12px;">提示：这里改的名称、分类即时生效、自动保存。普通员工无法进入本页（需管理员密码）。</p>
+    </div>
+  </div>
+</main>
+
+<!-- 导入记录弹窗 -->
+<dialog id="logDlg">
+  <h3>📜 Excel 导入记录</h3>
+  <p class="muted" style="margin-bottom:10px;font-size:13px;">每次导入的文件内容都会存档在这里，商品即使被误删也能一键恢复。</p>
+  <div id="logList" style="max-height:300px;overflow-y:auto;"></div>
+  <div class="dlg-actions">
+    <button class="btn gray" onclick="clearImportLog()" id="logClearBtn">清空记录</button>
+    <button class="btn" onclick="logDlg.close()">关闭</button>
+  </div>
+</dialog>
+
+<!-- 商品编辑弹窗 -->
+<dialog id="prodDlg">
+  <h3 id="prodDlgTitle">新增商品</h3>
+  <div class="form-grid">
+    <div><label>商品名称 *</label><input type="text" id="pdName" placeholder="如：鲈鱼"></div>
+    <div><label>分类 *</label>
+      <select id="pdCat"></select>
+    </div>
+    <div><label>参考单位</label><input type="text" id="pdUnit" placeholder="如：斤 / 份 / 盒 / 箱"></div>
+    <div><label>说明</label><input type="text" id="pdDesc" placeholder="如：鲜活，约1斤/条"></div>
+  </div>
+  <div class="dlg-actions">
+    <button class="btn gray" onclick="prodDlg.close()">取消</button>
+    <button class="btn" onclick="saveProduct()">保存</button>
+  </div>
+</dialog>
+
+<!-- 手机端导出兜底弹窗 -->
+<dialog id="exportDlg">
+  <h3>导出订单表格</h3>
+  <p class="muted" id="exportTip" style="margin-bottom:10px;font-size:13px;line-height:1.6;">
+    当前环境（如微信内置浏览器）限制了文件下载。<br>
+    方式一：点「复制表格」，粘贴到 WPS Office / Excel 里保存；<br>
+    方式二：点右上角菜单选择「在浏览器打开」本页后重新导出。
+  </p>
+  <textarea id="exportText" style="width:100%;height:160px;font-size:12px;" readonly></textarea>
+  <div class="dlg-actions">
+    <button class="btn gray" onclick="exportDlg.close()">关闭</button>
+    <button class="btn" onclick="copyExportText()">📋 复制表格内容</button>
+  </div>
+</dialog>
+
+<!-- 重复商品清理弹窗 -->
+<dialog id="dupDlg">
+  <h3>🧹 清除重复商品</h3>
+  <p class="muted" id="dupSummary" style="margin-bottom:10px;font-size:13px;"></p>
+  <div id="dupList" style="max-height:300px;overflow-y:auto;"></div>
+  <div class="dlg-actions">
+    <button class="btn gray" onclick="dupDlg.close()">关闭</button>
+    <button class="btn" id="dupCleanBtn" onclick="cleanDuplicates()">一键去重</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 数据层 ================= */
+const LS_KEY = "caigou_system_v1";
+const CAT_CLASS = { "鱼虾水产": "cat-fish", "肉禽": "cat-meat", "蛋奶": "cat-eggmilk", "蔬菜": "cat-veg", "其他": "cat-other" };
+const DEFAULT_SETTINGS = { title: "餐厅采购系统", subtitle: "鱼肉蛋奶菜 · 一站管理", cats: ["鱼虾水产", "肉禽", "蛋奶", "蔬菜", "其他"] };
+function catOptions() { return db.settings.cats; }
+
+const DEFAULT_PRODUCTS = [
+  // 鱼虾水产
+  { id: "p1", name: "草鱼", cat: "鱼虾水产", unit: "斤", desc: "鲜活" },
+  { id: "p2", name: "鲈鱼", cat: "鱼虾水产", unit: "斤", desc: "鲜活，约1斤/条" },
+  { id: "p3", name: "鲫鱼", cat: "鱼虾水产", unit: "斤", desc: "适合煲汤" },
+  { id: "p4", name: "带鱼", cat: "鱼虾水产", unit: "斤", desc: "冷冻切段" },
+  { id: "p5", name: "基围虾", cat: "鱼虾水产", unit: "斤", desc: "鲜活" },
+  { id: "p6", name: "花蛤", cat: "鱼虾水产", unit: "斤", desc: "" },
+  { id: "p7", name: "三文鱼", cat: "鱼虾水产", unit: "斤", desc: "刺身级" },
+  // 肉禽
+  { id: "p10", name: "猪五花肉", cat: "肉禽", unit: "斤", desc: "带皮" },
+  { id: "p11", name: "猪里脊", cat: "肉禽", unit: "斤", desc: "" },
+  { id: "p12", name: "猪排骨", cat: "肉禽", unit: "斤", desc: "肋排" },
+  { id: "p13", name: "牛腩", cat: "肉禽", unit: "斤", desc: "适合炖煮" },
+  { id: "p14", name: "牛里脊", cat: "肉禽", unit: "斤", desc: "适合爆炒" },
+  { id: "p15", name: "羊肉卷", cat: "肉禽", unit: "斤", desc: "火锅用" },
+  { id: "p16", name: "鸡胸肉", cat: "肉禽", unit: "斤", desc: "" },
+  { id: "p17", name: "鸡翅中", cat: "肉禽", unit: "斤", desc: "" },
+  { id: "p18", name: "整鸡", cat: "肉禽", unit: "只", desc: "三黄鸡" },
+  // 蛋奶
+  { id: "p20", name: "鸡蛋", cat: "蛋奶", unit: "斤", desc: "土鸡蛋可选" },
+  { id: "p21", name: "鸭蛋", cat: "蛋奶", unit: "个", desc: "" },
+  { id: "p22", name: "咸鸭蛋", cat: "蛋奶", unit: "个", desc: "" },
+  { id: "p23", name: "纯牛奶", cat: "蛋奶", unit: "箱", desc: "250ml×24盒" },
+  { id: "p24", name: "酸奶", cat: "蛋奶", unit: "箱", desc: "" },
+  { id: "p25", name: "奶酪片", cat: "蛋奶", unit: "包", desc: "" },
+  { id: "p26", name: "鲜奶", cat: "蛋奶", unit: "升", desc: "每日配送" },
+  // 蔬菜
+  { id: "p30", name: "大白菜", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p31", name: "土豆", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p32", name: "番茄", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p33", name: "黄瓜", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p34", name: "青椒", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p35", name: "菠菜", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p36", name: "生菜", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p37", name: "胡萝卜", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p38", name: "洋葱", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p39", name: "西兰花", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p40", name: "蒜苗", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p41", name: "香菇", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p42", name: "金针菇", cat: "蔬菜", unit: "斤", desc: "" },
+  { id: "p43", name: "豆腐", cat: "蔬菜", unit: "块", desc: "豆制品" },
+  { id: "p44", name: "生姜", cat: "蔬菜", unit: "斤", desc: "调味类" },
+  { id: "p45", name: "大蒜", cat: "蔬菜", unit: "斤", desc: "调味类" },
+  { id: "p46", name: "小葱", cat: "蔬菜", unit: "把", desc: "调味类" },
+];
+
+let db = loadDB();
+let cart = []; // 本单已选 [{pid,name,qty,unit,note}]
+let editingOrderId = null;
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      d.settings = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), d.settings || {});
+      return d;
+    }
+  } catch (e) {}
+  return { products: JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)), orders: [], seq: 1000, settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) };
+}
+function saveDB() { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+
+/* ================= 工具 ================= */
+function $(id) { return document.getElementById(id); }
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ================= 标签页 ================= */
+function switchTab(name) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+  if (name === "orders") renderOrders();
+  if (name === "new") renderPickList();
+  if (name === "products") renderProducts();
+  if (name === "settings") {
+    if (isAdmin()) {
+      $("settingsLock").style.display = "none";
+      $("settingsBody").style.display = "";
+      renderCatEditor();
+    } else {
+      showLockUI();
+    }
+  }
+}
+
+/* ================= 管理员验证 ================= */
+function hashPwd(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return "h" + h.toString(36) + "L" + s.length;
+}
+function isAdmin() { return sessionStorage.getItem("caigou_admin") === "1"; }
+
+function showLockUI() {
+  const first = !db.settings.adminHash;
+  $("lockSetupNote").style.display = first ? "" : "none";
+  $("lockPwd2").style.display = first ? "" : "none";
+  $("lockTip").style.display = first ? "none" : "";
+  $("settingsLock").style.display = "";
+  $("settingsBody").style.display = "none";
+  $("lockPwd").value = "";
+  $("lockPwd2").value = "";
+  setTimeout(() => $("lockPwd").focus(), 60);
+}
+
+function tryUnlock() {
+  const p1 = $("lockPwd").value;
+  if (!db.settings.adminHash) {
+    // 首次使用：设置密码
+    const p2 = $("lockPwd2").value;
+    if (!p1 || p1.length < 4) { toast("密码至少 4 位"); return; }
+    if (p1 !== p2) { toast("两次输入不一致"); return; }
+    db.settings.adminHash = hashPwd(p1);
+    saveDB();
+    unlock();
+    toast("管理员密码已设置，请牢记");
+  } else {
+    if (hashPwd(p1) === db.settings.adminHash) {
+      unlock();
+      toast("已解锁");
+    } else {
+      toast("密码错误");
+      $("lockPwd").value = "";
+    }
+  }
+}
+
+function unlock() {
+  sessionStorage.setItem("caigou_admin", "1");
+  $("settingsLock").style.display = "none";
+  $("settingsBody").style.display = "";
+  renderCatEditor();
+}
+
+function adminLogout() {
+  sessionStorage.removeItem("caigou_admin");
+  showLockUI();
+  toast("已退出管理员模式");
+}
+
+function changeAdminPwd() {
+  if (!db.settings.adminHash) { toast("请先设置密码"); return; }
+  const old = $("oldPwd").value, n1 = $("newPwd").value, n2 = $("newPwd2").value;
+  if (hashPwd(old) !== db.settings.adminHash) { toast("旧密码错误"); return; }
+  if (!n1 || n1.length < 4) { toast("新密码至少 4 位"); return; }
+  if (n1 !== n2) { toast("两次新密码不一致"); return; }
+  db.settings.adminHash = hashPwd(n1);
+  saveDB();
+  $("oldPwd").value = $("newPwd").value = $("newPwd2").value = "";
+  toast("管理员密码已修改");
+}
+
+/* ================= 分类下拉（跟随设置） ================= */
+function renderCatOptions() {
+  const opts = catOptions().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  const allOpt = `<option value="">全部分类</option>`;
+  ["pickCat", "prodCat"].forEach(id => {
+    const sel = $(id), cur = sel.value;
+    sel.innerHTML = allOpt + opts;
+    sel.value = cur && catOptions().includes(cur) ? cur : "";
+  });
+  const pd = $("pdCat"), pdCur = pd.value;
+  pd.innerHTML = opts;
+  pd.value = pdCur && catOptions().includes(pdCur) ? pdCur : catOptions()[0];
+}
+
+/* ================= 设置 ================= */
+function applySettings() {
+  document.title = db.settings.title;
+  $("pageTitle").textContent = "🛒 " + db.settings.title;
+  $("pageSub").textContent = db.settings.subtitle || "";
+  $("setTitle").value = db.settings.title;
+  $("setSubtitle").value = db.settings.subtitle || "";
+}
+
+function renderCatEditor() {
+  $("catList").innerHTML = catOptions().map((c, i) => `
+    <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+      <input type="text" value="${esc(c)}" data-old="${esc(c)}" id="cat_${i}" style="flex:1">
+      <button class="btn red sm" onclick="removeCat(${i})">删除</button>
+    </div>`).join("");
+}
+
+function addCat() {
+  const names = [...document.querySelectorAll("#catList input")].map(i => i.value.trim()).filter(Boolean);
+  db.settings.cats = [...new Set(names.concat(catOptions()))];
+  db.settings.cats.push("新分类" + (db.settings.cats.length));
+  renderCatEditor();
+}
+
+function removeCat(i) {
+  const c = catOptions()[i];
+  const used = db.products.filter(p => p.cat === c).length;
+  if (used) { toast(`「${c}」分类下还有 ${used} 个商品，请先修改它们的分类再删除`); return; }
+  if (catOptions().length <= 1) { toast("至少保留一个分类"); return; }
+  db.settings.cats.splice(i, 1);
+  renderCatEditor();
+  toast("已删除（点「保存设置」生效）");
+}
+
+function saveSettings() {
+  const inputs = [...document.querySelectorAll("#catList input")];
+  // 改名的分类：同步更新该分类下所有商品
+  inputs.forEach(inp => {
+    const old = inp.dataset.old, nw = inp.value.trim();
+    if (nw && nw !== old) db.products.forEach(p => { if (p.cat === old) p.cat = nw; });
+  });
+  const cats = [...new Set(inputs.map(i => i.value.trim()).filter(Boolean))];
+  if (!cats.length) { toast("至少保留一个分类"); return; }
+  db.settings.cats = cats;
+  db.settings.title = $("setTitle").value.trim() || DEFAULT_SETTINGS.title;
+  db.settings.subtitle = $("setSubtitle").value.trim();
+  saveDB();
+  applySettings(); renderCatOptions(); renderCatEditor(); renderProducts(); renderPickList();
+  toast("设置已保存，立即生效");
+}
+
+/* ================= 商品库 ================= */
+function renderProducts() {
+  const kw = $("prodSearch").value.trim().toLowerCase();
+  const cat = $("prodCat").value;
+  const list = db.products.filter(p =>
+    (!cat || p.cat === cat) &&
+    (!kw || p.name.toLowerCase().includes(kw) || (p.desc || "").toLowerCase().includes(kw))
+  );
+  $("prodBody").innerHTML = list.length ? list.map(p => `
+    <tr>
+      <td class="row-title">${esc(p.name)}</td>
+      <td data-label="分类"><span class="badge ${CAT_CLASS[p.cat] || "cat-other"}">${esc(p.cat)}</span></td>
+      <td data-label="参考单位">${esc(p.unit || "—")}</td>
+      <td data-label="说明" class="muted">${esc(p.desc || "—")}</td>
+      <td data-label="操作">
+        <button class="btn ghost sm" onclick="openProductDlg('${p.id}')">修改</button>
+        <button class="btn red sm" onclick="delProduct('${p.id}')">删除</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="5" class="empty">未找到匹配的商品</td></tr>`;
+}
+
+function openProductDlg(pid) {
+  $("prodDlgTitle").textContent = pid ? "修改商品" : "新增商品";
+  const p = pid ? db.products.find(x => x.id === pid) : null;
+  $("pdName").value = p ? p.name : "";
+  $("pdCat").value = p ? p.cat : "蔬菜";
+  $("pdUnit").value = p ? (p.unit || "") : "";
+  $("pdDesc").value = p ? (p.desc || "") : "";
+  $("prodDlg").dataset.pid = pid || "";
+  $("prodDlg").showModal();
+  setTimeout(() => $("pdName").focus(), 50);
+}
+
+function saveProduct() {
+  const name = $("pdName").value.trim();
+  if (!name) { toast("请填写商品名称"); return; }
+  const pid = $("prodDlg").dataset.pid;
+  if (pid) {
+    const p = db.products.find(x => x.id === pid);
+    p.name = name; p.cat = $("pdCat").value; p.unit = $("pdUnit").value.trim(); p.desc = $("pdDesc").value.trim();
+    toast("商品已修改");
+  } else {
+    db.products.push({ id: "p" + Date.now(), name, cat: $("pdCat").value, unit: $("pdUnit").value.trim(), desc: $("pdDesc").value.trim() });
+    toast("商品已新增");
+  }
+  saveDB(); $("prodDlg").close(); renderProducts(); renderPickList();
+}
+
+function delProduct(pid) {
+  if (!confirm("确定删除该商品吗？（已生成的历史订单不受影响）")) return;
+  db.products = db.products.filter(p => p.id !== pid);
+  cart = cart.filter(c => c.pid !== pid);
+  saveDB(); renderCart(); renderProducts(); renderPickList();
+  toast("商品已删除");
+}
+
+/* ================= 新建订单 / 选品 ================= */
+function renderPickList() {
+  const kw = $("pickSearch").value.trim().toLowerCase();
+  const cat = $("pickCat").value;
+  const list = db.products.filter(p =>
+    (!cat || p.cat === cat) &&
+    (!kw || p.name.toLowerCase().includes(kw) || (p.desc || "").toLowerCase().includes(kw))
+  );
+  $("pickBody").innerHTML = list.length ? list.map(p => {
+    const inCart = cart.find(c => c.pid === p.id);
+    return `<tr>
+      <td class="row-title">${esc(p.name)}${p.desc ? `<br><span class="muted" style="font-size:12px;font-weight:400">${esc(p.desc)}</span>` : ""}</td>
+      <td data-label="分类"><span class="badge ${CAT_CLASS[p.cat] || "cat-other"}">${esc(p.cat)}</span></td>
+      <td data-label="参考单位" class="muted">${esc(p.unit || "—")}</td>
+      <td data-label="数量"><input type="number" min="0" step="0.5" id="q_${p.id}" value="${inCart ? inCart.qty : ""}" placeholder="数量"></td>
+      <td data-label="单位"><input type="text" id="u_${p.id}" value="${inCart ? esc(inCart.unit) : esc(p.unit || "")}" placeholder="单位"></td>
+      <td data-label="采购备注"><input type="text" id="n_${p.id}" value="${inCart ? esc(inCart.note) : ""}" placeholder="采购备注，如：要新鲜的"></td>
+      <td data-label="操作">${inCart
+        ? `<button class="btn red sm" onclick="removeFromCart('${p.id}')">移出</button>`
+        : `<button class="btn sm" onclick="addToCart('${p.id}')">加入</button>`}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">未找到匹配的商品，可到「商品库」新增</td></tr>`;
+}
+
+function addToCart(pid) {
+  const p = db.products.find(x => x.id === pid);
+  const qty = $("q_" + pid).value;
+  if (!qty || Number(qty) <= 0) { toast("请先填写数量"); return; }
+  cart.push({
+    pid, name: p.name,
+    qty: Number(qty),
+    unit: $("u_" + pid).value.trim() || p.unit || "份",
+    note: $("n_" + pid).value.trim()
+  });
+  toast(`已加入：${p.name}`);
+  renderCart(); renderPickList();
+}
+function removeFromCart(pid) {
+  cart = cart.filter(c => c.pid !== pid);
+  renderCart(); renderPickList();
+}
+function renderCart() {
+  $("cartBody").innerHTML = cart.length ? cart.map((c, i) => `
+    <tr>
+      <td class="row-title">${esc(c.name)}</td>
+      <td data-label="数量">${c.qty}</td>
+      <td data-label="单位">${esc(c.unit)}</td>
+      <td data-label="采购备注">${esc(c.note || "—")}</td>
+      <td data-label="操作"><button class="btn red sm" onclick="removeFromCart('${c.pid}')">删除</button></td>
+    </tr>`).join("") : `<tr><td colspan="5" class="empty">还没有选商品，在上方搜索添加</td></tr>`;
+}
+function clearCart() {
+  if (!cart.length) return;
+  if (!confirm("确定清空本单已选商品吗？")) return;
+  cart = []; renderCart(); renderPickList();
+}
+
+function saveOrder() {
+  if (!cart.length) { toast("请先添加商品"); return; }
+  const user = $("orderUser").value.trim();
+  if (!user) { toast("请填写需求人/部门"); return; }
+  if (editingOrderId) {
+    const o = db.orders.find(x => x.id === editingOrderId);
+    o.user = user; o.date = $("orderDate").value || todayStr();
+    o.note = $("orderNote").value.trim(); o.items = JSON.parse(JSON.stringify(cart));
+    editingOrderId = null;
+    toast("订单已修改");
+  } else {
+    db.seq += 1;
+    db.orders.unshift({
+      id: "DD" + db.seq,
+      created: todayStr(),
+      date: $("orderDate").value || todayStr(),
+      user, note: $("orderNote").value.trim(),
+      items: JSON.parse(JSON.stringify(cart)),
+      status: "待采购"
+    });
+    toast("订单已保存：" + "DD" + db.seq);
+  }
+  cart = []; editingOrderId = null;
+  $("orderUser").value = ""; $("orderNote").value = ""; $("orderDate").value = "";
+  saveDB(); renderCart(); renderPickList(); renderOrders(); renderStats();
+  switchTab("orders");
+}
+
+/* ================= 订单管理 ================= */
+function renderStats() {
+  const c = { "待采购": 0, "采购中": 0, "已完成": 0, "已取消": 0 };
+  db.orders.forEach(o => { if (c[o.status] !== undefined) c[o.status]++; });
+  const totalItems = db.orders.filter(o => o.status !== "已取消").reduce((s, o) => s + o.items.length, 0);
+  $("statCards").innerHTML = `
+    <div class="stat"><div class="num">${db.orders.length}</div><div class="lbl">全部订单</div></div>
+    <div class="stat"><div class="num" style="color:#e65100">${c["待采购"]}</div><div class="lbl">待采购</div></div>
+    <div class="stat"><div class="num" style="color:#1565c0">${c["采购中"]}</div><div class="lbl">采购中</div></div>
+    <div class="stat"><div class="num">${c["已完成"]}</div><div class="lbl">已完成</div></div>
+    <div class="stat"><div class="num">${totalItems}</div><div class="lbl">在办商品条目</div></div>`;
+}
+
+function renderOrders() {
+  const kw = $("orderSearch").value.trim().toLowerCase();
+  const st = $("statusFilter").value;
+  const list = db.orders.filter(o => {
+    if (st && o.status !== st) return false;
+    if (!kw) return true;
+    const hay = [o.id, o.user, o.note, o.status, o.items.map(i => i.name + " " + i.note).join(" ")].join(" ").toLowerCase();
+    return hay.includes(kw);
+  });
+  $("ordersBody").innerHTML = list.length ? list.map(o => `
+    <tr>
+      <td class="row-title">${esc(o.id)}<br><span class="muted" style="font-size:12px;font-weight:400">下单：${esc(o.created)}</span></td>
+      <td data-label="需求日期">${esc(o.date)}</td>
+      <td data-label="需求人">${esc(o.user)}</td>
+      <td data-label="商品明细" style="text-align:left;">
+        ${o.items.map(i => `${esc(i.name)} × ${i.qty}${esc(i.unit)}${i.note ? `<span class="muted" style="font-size:12px">（${esc(i.note)}）</span>` : ""}`).join("<br>")}
+      </td>
+      <td data-label="订单备注" class="note-cell" style="text-align:left;">${esc(o.note || "—")}</td>
+      <td data-label="状态"><span class="badge st-${({ "待采购": "pending", "采购中": "buying", "已完成": "done", "已取消": "cancel" })[o.status] || "cancel"}">${esc(o.status)}</span></td>
+      <td data-label="操作" style="text-align:right;">
+        <select onchange="setStatus('${o.id}', this.value)" style="padding:6px 8px;font-size:13px;">
+          ${["待采购", "采购中", "已完成", "已取消"].map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+        <button class="btn ghost sm" onclick="editOrder('${o.id}')">修改</button>
+        <button class="btn red sm" onclick="delOrder('${o.id}')">删除</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="7" class="empty">暂无订单，点击「新建采购订单」开始</td></tr>`;
+}
+
+function setStatus(oid, st) {
+  db.orders.find(o => o.id === oid).status = st;
+  saveDB(); renderOrders(); renderStats();
+  toast(`订单 ${oid} 状态 → ${st}`);
+}
+
+function editOrder(oid) {
+  const o = db.orders.find(x => x.id === oid);
+  editingOrderId = oid;
+  $("orderUser").value = o.user;
+  $("orderDate").value = o.date;
+  $("orderNote").value = o.note || "";
+  cart = JSON.parse(JSON.stringify(o.items));
+  renderCart(); renderPickList();
+  switchTab("new");
+  toast("正在修改订单 " + oid + "，改完点「保存订单」");
+}
+
+function delOrder(oid) {
+  if (!confirm("确定删除订单 " + oid + " 吗？此操作不可恢复。")) return;
+  db.orders = db.orders.filter(o => o.id !== oid);
+  saveDB(); renderOrders(); renderStats();
+  toast("订单已删除");
+}
+
+/* ================= Excel 导出（手机端兼容） ================= */
+function isWeChat() { return /MicroMessenger/i.test(navigator.userAgent); }
+
+async function tryDownload(blob, filename) {
+  // 优先用系统分享面板（iOS 可"存储到文件"，安卓可分享给 WPS 等）
+  try {
+    const file = new File([blob], filename, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return true;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return true; // 用户取消分享也算完成
+  }
+  // 常规浏览器下载
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    return !isWeChat();
+  } catch (e) { return false; }
+}
+
+function rowsToTSV(rows) {
+  const headers = Object.keys(rows[0]);
+  return [headers.join("\t")].concat(
+    rows.map(r => headers.map(h => String(r[h] ?? "").replace(/\t|\n/g, " ")).join("\t"))
+  ).join("\n");
+}
+
+function showExportFallback(rows) {
+  $("exportText").value = rowsToTSV(rows);
+  $("exportDlg").showModal();
+}
+
+async function copyExportText() {
+  const text = $("exportText").value;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("已复制，去 WPS/Excel 粘贴即可");
+  } catch (e) {
+    $("exportText").select();
+    document.execCommand("copy");
+    toast("已复制");
+  }
+  $("exportDlg").close();
+}
+
+function exportExcel() {
+  const kw = $("orderSearch").value.trim().toLowerCase();
+  const st = $("statusFilter").value;
+  const rows = db.orders
+    .filter(o => (!st || o.status === st) && (!kw || [o.id, o.user, o.note, o.items.map(i => i.name).join(" ")].join(" ").toLowerCase().includes(kw.toLowerCase())))
+    .flatMap(o => o.items.map(i => ({
+      "订单号": o.id, "下单日期": o.created, "需求日期": o.date, "需求人": o.user,
+      "商品名称": i.name, "数量": i.qty, "单位": i.unit,
+      "采购备注": i.note, "订单备注": o.note, "订单状态": o.status
+    })));
+  if (!rows.length) { toast("没有可导出的订单"); return; }
+
+  if (typeof XLSX !== "undefined") {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 26 }, { wch: 26 }, { wch: 10 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "采购订单");
+    const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const blob = new Blob([wbout], { type: "application/octet-stream" });
+    const filename = `采购订单_${todayStr()}.xlsx`;
+
+    if (isWeChat()) {
+      // 微信内置浏览器不响应下载，直接给出复制/浏览器打开的引导
+      showExportFallback(rows);
+    } else {
+      tryDownload(blob, filename).then(ok => {
+        if (ok) toast(`已导出 ${rows.length} 条明细`);
+        else showExportFallback(rows);
+      });
+    }
+  } else {
+    // CDN 不可用时的兜底：导出带 BOM 的 CSV（Excel 可直接打开）
+    const headers = ["订单号", "下单日期", "需求日期", "需求人", "商品名称", "数量", "单位", "采购备注", "订单备注", "订单状态"];
+    const csv = "\uFEFF" + [headers.join(",")].concat(rows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(","))).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const filename = `采购订单_${todayStr()}.csv`;
+    if (isWeChat()) {
+      showExportFallback(rows);
+    } else {
+      tryDownload(blob, filename).then(ok => {
+        if (ok) toast("已导出 CSV（Excel 可直接打开）");
+        else showExportFallback(rows);
+      });
+    }
+  }
+}
+
+/* ================= 商品 Excel 导入 ================= */
+const HEADER_MAP = {
+  "商品名称": "name", "名称": "name", "品名": "name", "商品": "name",
+  "分类": "cat", "类别": "cat", "品类": "cat",
+  "参考单位": "unit", "单位": "unit",
+  "说明": "desc", "备注": "desc", "描述": "desc"
+};
+const CAT_ALIASES = { "鱼": "鱼虾水产", "鱼虾": "鱼虾水产", "水产": "鱼虾水产", "海鲜": "鱼虾水产",
+  "肉": "肉禽", "肉类": "肉禽", "肉禽蛋": "肉禽", "禽肉": "肉禽",
+  "蛋": "蛋奶", "奶": "蛋奶", "蛋奶类": "蛋奶", "乳制品": "蛋奶",
+  "菜": "蔬菜", "蔬菜类": "蔬菜", "青菜": "蔬菜",
+  "其他": "其他", "其它": "其他", "杂项": "其他", "调味": "其他" };
+
+function downloadProdTemplate() {
+  const rows = [
+    { "商品名称": "带鱼", "分类": "鱼虾水产", "参考单位": "斤", "说明": "冷冻切段" },
+    { "商品名称": "牛排", "分类": "肉禽", "参考单位": "块", "说明": "谷饲" },
+    { "商品名称": "酸奶", "分类": "蛋奶", "参考单位": "箱", "说明": "" },
+    { "商品名称": "莲藕", "分类": "蔬菜", "参考单位": "斤", "说明": "" },
+  ];
+  if (typeof XLSX !== "undefined") {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 24 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "商品导入模板");
+    XLSX.writeFile(wb, "商品导入模板.xlsx");
+    toast("模板已下载，按模板填写后即可导入");
+  } else {
+    toast("组件未加载，请刷新页面后重试");
+  }
+}
+
+/* 行解析：表头映射 + 分类归一化，返回标准化商品列表 */
+function normalizeProductRows(raw) {
+  const items = [], errors = [];
+  raw.forEach((row, idx) => {
+    const item = {};
+    Object.keys(row).forEach(k => {
+      const key = HEADER_MAP[String(k).trim()] || HEADER_MAP[String(k).trim().replace(/\s/g, "")];
+      if (key) item[key] = String(row[k]).trim();
+    });
+    if (!item.name) { errors.push(`第 ${idx + 2} 行：缺少商品名称，已跳过`); return; }
+    let cat = item.cat || "";
+    const cats = catOptions();
+    if (!cats.includes(cat)) cat = CAT_ALIASES[cat] || (cats.includes("其他") ? "其他" : cats[cats.length - 1]);
+    items.push({ name: item.name, cat, unit: item.unit || "", desc: item.desc || "" });
+  });
+  return { items, errors };
+}
+
+/* 合并进商品库：重名同分类自动更新，不重复添加 */
+function mergeProducts(items) {
+  let added = 0, updated = 0;
+  items.forEach((item, idx) => {
+    const exist = db.products.find(p => p.name === item.name && p.cat === item.cat);
+    if (exist) {
+      exist.unit = item.unit || exist.unit;
+      exist.desc = item.desc || exist.desc;
+      updated++;
+    } else {
+      db.products.push({ id: "p" + Date.now() + "_" + idx + Math.random().toString(36).slice(2, 5), name: item.name, cat: item.cat, unit: item.unit || "份", desc: item.desc || "" });
+      added++;
+    }
+  });
+  return { added, updated };
+}
+
+function importProdExcel(input) {
+  const f = input.files[0];
+  if (!f) return;
+  if (typeof XLSX === "undefined") { toast("Excel 解析组件未加载，请检查网络后重试"); input.value = ""; return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      if (!raw.length) { toast("文件里没有数据行"); input.value = ""; return; }
+
+      const { items, errors } = normalizeProductRows(raw);
+      if (!items.length) { toast("没有解析到有效商品（需有商品名称列）"); input.value = ""; return; }
+      const { added, updated } = mergeProducts(items);
+
+      // 记忆本次导入：存档到导入记录，商品误删可一键恢复
+      if (!db.importLog) db.importLog = [];
+      db.importLog.unshift({
+        time: new Date().toLocaleString("zh-CN"),
+        filename: f.name,
+        total: items.length, added, updated,
+        items: JSON.parse(JSON.stringify(items))
+      });
+      if (db.importLog.length > 200) db.importLog.length = 200;
+
+      saveDB(); refreshAll();
+      let msg = `导入完成并已记忆：新增 ${added} 个，更新 ${updated} 个` + (errors.length ? `，跳过 ${errors.length} 条` : "");
+      if (errors.length) console.warn("导入警告：", errors);
+      toast(msg);
+    } catch (err) {
+      console.error(err);
+      toast("文件解析失败，请使用模板格式的 Excel 文件（.xlsx/.xls）");
+    }
+    input.value = "";
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+/* ================= 导入记录（记忆管理） ================= */
+function openImportLog() { renderImportLog(); $("logDlg").showModal(); }
+
+function renderImportLog() {
+  const log = db.importLog || [];
+  $("logClearBtn").style.display = log.length ? "" : "none";
+  $("logList").innerHTML = log.length ? log.map((r, i) => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;">
+      <div><b>${esc(r.filename)}</b><br><span class="muted" style="font-size:12px">${esc(r.time)} · 共 ${r.total} 条：新增 ${r.added}、更新 ${r.updated}</span></div>
+      <div class="muted" style="font-size:12px;margin-top:4px;">商品：${r.items.slice(0, 8).map(x => esc(x.name)).join("、")}${r.items.length > 8 ? " 等" : ""}</div>
+      <button class="btn ghost sm" style="margin-top:8px" onclick="reapplyImport(${i})">♻️ 恢复 / 重新应用</button>
+    </div>`).join("") : `<div class="empty">还没有导入过 Excel 文件</div>`;
+}
+
+function reapplyImport(i) {
+  const rec = db.importLog[i];
+  if (!rec) return;
+  const { added, updated } = mergeProducts(rec.items);
+  saveDB(); refreshAll(); renderImportLog();
+  toast(`已重新应用「${rec.filename}」：新增 ${added}、更新 ${updated}`);
+}
+
+function clearImportLog() {
+  if (!confirm("确定清空全部导入记录吗？（商品库本身不受影响）")) return;
+  db.importLog = [];
+  saveDB(); renderImportLog();
+  toast("导入记录已清空");
+}
+
+/* ================= 商品导出 Excel ================= */
+function exportProductsExcel() {
+  if (!db.products.length) { toast("商品库为空"); return; }
+  const rows = db.products.map(p => ({ "商品名称": p.name, "分类": p.cat, "参考单位": p.unit || "", "说明": p.desc || "" }));
+  if (typeof XLSX === "undefined") { showExportFallback(rows); return; }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws["!cols"] = [{ wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 24 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "商品库");
+  const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/octet-stream" });
+  const filename = `商品库_${todayStr()}.xlsx`;
+  if (isWeChat()) {
+    showExportFallback(rows);
+  } else {
+    tryDownload(blob, filename).then(ok => {
+      if (ok) toast(`已导出 ${rows.length} 个商品`);
+      else showExportFallback(rows);
+    });
+  }
+}
+
+/* ================= 清除重复商品 ================= */
+function findDupGroups() {
+  const map = {};
+  db.products.forEach(p => {
+    const key = p.name.trim().toLowerCase();
+    (map[key] = map[key] || []).push(p);
+  });
+  return Object.values(map).filter(g => g.length > 1);
+}
+
+function openDupDlg() { renderDupList(); $("dupDlg").showModal(); }
+
+function renderDupList() {
+  const groups = findDupGroups();
+  const dupCount = groups.reduce((s, g) => s + g.length - 1, 0);
+  $("dupSummary").textContent = groups.length
+    ? `发现 ${groups.length} 组重名商品，共 ${dupCount} 个多余条目。去重时每组保留第一条，并把单位/说明信息合并过去，历史订单不受影响。`
+    : "当前商品库没有重复商品，无需清理。";
+  $("dupCleanBtn").style.display = groups.length ? "" : "none";
+  $("dupList").innerHTML = groups.map(g => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;">
+      <div><b>${esc(g[0].name)}</b> <span class="muted" style="font-size:12px">（${g.length} 条，保留第 1 条）</span></div>
+      ${g.map((p, i) => `
+        <div class="muted" style="font-size:12px;margin-top:4px;${i === 0 ? "color:var(--primary);" : ""}">
+          ${i === 0 ? "✔ 保留" : "✖ 移除"}：${esc(p.cat)} · ${esc(p.unit || "无单位")} · ${esc(p.desc || "无说明")}
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+function cleanDuplicates() {
+  const groups = findDupGroups();
+  if (!groups.length) { toast("没有发现重复商品"); return; }
+  const dupCount = groups.reduce((s, g) => s + g.length - 1, 0);
+  if (!confirm(`确定清除 ${dupCount} 个重复商品吗？每组保留第一条，单位/说明会合并保留，历史订单不受影响。`)) return;
+  let removed = 0;
+  groups.forEach(g => {
+    const keep = g[0];
+    for (let i = 1; i < g.length; i++) {
+      const d = g[i];
+      if (!keep.unit && d.unit) keep.unit = d.unit;
+      if (!keep.desc && d.desc) keep.desc = d.desc;
+      cart.forEach(c => { if (c.pid === d.id) c.pid = keep.id; });
+      db.products = db.products.filter(p => p.id !== d.id);
+      removed++;
+    }
+  });
+  saveDB(); refreshAll(); renderDupList();
+  toast(`已清除 ${removed} 个重复商品`);
+}
+
+/* ================= 备份 / 恢复 ================= */
+function backupJSON() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const filename = `采购系统备份_${todayStr()}.json`;
+  if (isWeChat()) { toast("微信内无法下载，请在浏览器中打开本页后备份"); return; }
+  tryDownload(blob, filename).then(ok => {
+    if (ok) toast("备份文件已下载");
+    else toast("当前浏览器不支持下载，请换浏览器尝试");
+  });
+}
+function importJSON(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data.products || !data.orders) throw new Error("格式不对");
+      if (!confirm("恢复备份会覆盖当前全部数据，确定吗？")) return;
+      db = data;
+      db.settings = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), db.settings || {});
+      saveDB(); applySettings(); renderCatOptions(); renderCatEditor(); refreshAll();
+      toast("数据恢复成功");
+    } catch (e) { toast("备份文件格式错误"); }
+  };
+  reader.readAsText(f);
+  input.value = "";
+}
+
+/* ================= PWA：像 App 一样打开 ================= */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+function isStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+if (!isStandalone() && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !localStorage.getItem("caigou_pwa_tip")) {
+  setTimeout(() => {
+    toast("提示：用浏览器打开本页，选「添加到主屏幕」，以后像 App 一样直接打开");
+    localStorage.setItem("caigou_pwa_tip", "1");
+  }, 2500);
+}
+
+/* ================= 初始化 ================= */
+function refreshAll() { renderStats(); renderOrders(); renderPickList(); renderProducts(); renderCart(); }
+$("orderDate").value = todayStr();
+applySettings();
+renderCatOptions();
+renderCatEditor();
+refreshAll();
+</script>
+</body>
+</html>
